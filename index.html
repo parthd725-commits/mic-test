@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Speech to Laptop - Bidirectional</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+       background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;padding:14px;color:#333}
+  .wrap{max-width:640px;margin:0 auto;background:#fff;border-radius:18px;overflow:hidden;
+        box-shadow:0 18px 50px rgba(0,0,0,.3)}
+  header{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;padding:20px;text-align:center}
+  header h1{font-size:23px;margin-bottom:6px}
+  header p{opacity:.9;font-size:13px}
+  .body{padding:18px}
+  .pill{display:block;text-align:center;padding:11px 16px;border-radius:40px;font-size:13px;
+        font-weight:600;background:#fff3e0;color:#e65100;margin-bottom:14px}
+  .pill.ok{background:#e8f5e9;color:#2e7d32}
+  .pill.bad{background:#ffebee;color:#c62828}
+  .roles{display:flex;gap:10px;margin-bottom:14px}
+  .role{flex:1;padding:14px;border-radius:12px;border:2px solid #e4e4e4;background:#fafafa;
+        text-align:center;cursor:pointer;font-weight:600;font-size:14px;color:#666}
+  .role.on{border-color:#667eea;background:#eef0ff;color:#3f4bb8}
+  .theme-toggle{display:flex;align-items:center;gap:8px;background:#f5f5f5;padding:8px;border-radius:8px;margin-bottom:14px}
+  .theme-toggle input{width:40px;height:24px;background:#e0e0e0;border-radius:4px;appearance:none;cursor:pointer}
+  .theme-toggle input:checked{background:#667eea}
+  .theme-toggle label{font-size:12px;color:#666}
+  .theme-box{background:#f5f5f5;border:1px solid #ddd;border-radius:8px;padding:8px;margin-bottom:14px}
+  .theme-box label{display:block;font-weight:600;color:#555;margin-bottom:4px}
+  .theme-box input{width:100%;padding:10px;border:1px solid #ddd;border-radius:6px;box-sizing:border-box}
+  .theme-box select{width:100%;padding:10px;border:1px solid #ddd;border-radius:6px;box-sizing:border-box}
+  .box{background:#f5f5f5;border:1px solid #ddd;border-radius:8px;padding:12px;margin-top:12px}
+  .box label{display:block;font-size:13px;font-weight:600;color:#555;margin-bottom:4px}
+  .box input, .box select{width:100%;padding:10px;border-radius:6px;border:1px solid #ddd;box-sizing:border-box}
+  .editable{
+    background:#fafafa;border:2px dashed #ddd;border-radius:12px;padding:16px;
+    min-height:200px;max-height:340px;overflow-y:auto;font-size:16px;line-height:1.7;
+    outline:none;color:#333;margin-top:14px
+  }
+  .editable p{margin:8px 0;color:#333}
+  .editable span.sentence{cursor:text;display:inline-block}
+  .editable span.sentence:hover{background:#e3f2fd}
+  .ctrlbar{display:flex;gap:10px;margin-top:14px}
+  .ctrlbar button{flex:1;padding:12px;border-radius:8px;border:none;font-size:14px;font-weight:600;cursor:pointer}
+  .btn{width:100%;padding:14px;border:none;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn.green{background:linear-gradient(135deg,#43a047,#2e7d32)}
+  .btn.blue{background:linear-gradient(135deg,#1e88e5,#1565c0)}
+  .btn.red{background:linear-gradient(135deg,#e53935,#c62828)}
+  .btn.secondary{background:#f1f1f5;color:#444;border:1px solid #ddd}
+  .mic{width:86px;height:86px;border-radius:50%;border:none;background:#ff9800;color:#fff;
+       font-size:30px;display:block;margin:16px auto 8px;cursor:pointer;
+       box-shadow:0 6px 18px rgba(255,152,0,.45)}
+  .mic.rec{background:#f44336;animation:pulse 1.3s infinite}
+  .hint{font-size:12.5px;color:#666;line-height:1.6;text-align:center}
+  .box{background:#e3f2fd;border-left:4px solid #1e88e5;padding:13px;border-radius:9px;
+       font-size:12.5px;color:#37474f;line-height:1.75;margin-top:16px}
+  .warn{background:#fff8e1;border-left:4px solid #ffb300;display:none}
+  .box input, .box select{width:100%;padding:12px;border-radius:6px;border:1px solid #ddd;box-sizing:border-box}
+  .box input:focus, .box select:focus{outline:none;border-color:#667eea}
+  .box input::placeholder{color:#aaa}
+</style>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0b1220">
+  <link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎙️ Speech to Laptop - Bidirectional</h1>
+    <p>Speak on phone → text on laptop → edit → copy</p>
+  </header>
+  <div class="body">
+
+    <div class="pill" id="pill">Starting…</div>
+
+    <div class="theme-toggle">
+      <input type="checkbox" id="themeToggle">
+      <label for="themeToggle">Dark Mode</label>
+    </div>
+
+    <div class="theme-box">
+      <label for="themeSelect">Theme</label>
+      <select id="themeSelect">
+        <option value="light">Light Theme</option>
+        <option value="dark" selected>Dark Theme</option>
+      </select>
+    </div>
+
+    <div class="roles">
+      <div class="role" id="roleLaptop">💻 Laptop</div>
+      <div class="role" id="rolePhone">📱 Phone</div>
+    </div>
+
+    <label for="room">Room Code (same on both)</label>
+    <input id="room" maxlength="4" inputmode="numeric" value="3209">
+
+    <div class="theme-box">
+      <label for="linkBox">Link Box</label>
+      <input type="text" id="linkBox" placeholder="Enter link or text to send">
+      <button class="btn blue" id="sendLinkBtn">Send</button>
+    </div>
+
+    <div class="box">
+      <label for="linkBox">Link Box</label>
+      <input type="text" id="linkBox" placeholder="Enter link or text to send">
+      <button class="btn blue" id="sendLinkBtn">Send</button>
+    </div>
+
+    <div id="viewLaptop" style="display:none">
+      <button class="btn blue" id="copyBtn">📋 Copy Everything to Clipboard</button>
+      <div class="editable" id="lapText" contenteditable="true" style="min-height:200px;">Spoken words will appear here...</div>
+      <div class="hint" id="lapHint">💡 Tap any sentence to edit or correct words before copying</div>
+    </div>
+
+    <div id="viewPhone" style="display:none">
+      <button class="mic" id="micBtn">🎙️</button>
+      <p class="hint" id="micHint">Tap the mic and allow microphone access</p>
+      <div class="editable" id="phText" contenteditable="true">
+        Spoken words appear here...</div>
+      <div class="hint">Sentences with . ! ? are copied to laptop clipboard</div>
+    </div>
+
+    <div class="box">
+      <strong>Both devices must open this page from the same <em>https://</em> link.</strong><br>
+      Open the page directly (file://) will block the microphone and cannot connect.
+    </div>
+    <div class="box warn" id="secureWarn" style="display:none">
+      ⚠️ This page was opened without HTTPS — microphone and connection are blocked.
+      Host this single file on any free static host (Netlify/GitHub Pages) and open that https:// link on both devices.
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+(function(){
+  const BROKER = 'wss://broker.emqx.io:8084/mqtt';
+  const roomEl=document.getElementById('room');
+  const themeToggle=document.getElementById('themeToggle');
+  const themeSelect=document.getElementById('themeSelect');
+  const roleL=document.getElementById('roleLaptop');
+  const roleP=document.getElementById('rolePhone');
+  const viewL=document.getElementById('viewLaptop');
+  const viewP=document.getElementById('viewPhone');
+  const lapText=document.getElementById('lapText');
+  const phText=document.getElementById('phText');
+  const micBtn=document.getElementById('micBtn');
+  const micHint=document.getElementById('micHint');
+  const copyBtn=document.getElementById('copyBtn');
+  const clearBtn=document.getElementById('clearBtn');
+  const sendLinkBtn=document.getElementById('sendLinkBtn');
+  const linkBox=document.getElementById('linkBox');
+  const lapTextEl=document.getElementById('lapText');
+  const phTextEl=document.getElementById('phText');
+
+  let role=null, client=null, topic=null;
+  let recog=null, recording=false;
+  let laptopLines=[], phoneLines=[];
+  let autoCopy=true;
+  let phoneSeen=false, laptopSeen=false;
+  let currentTheme='dark'; // default theme
+
+  function setPill(text,state){
+    pill.textContent=text; pill.className='pill'+(state?' '+state:'');
+  }
+  function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+
+  function applyTheme(theme){
+    document.body.style.background = theme === 'dark' ? 'linear-gradient(135deg,#1a1a2e 0%,#16213e 100%)' : 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
+    document.querySelector('.theme-box').style.background = theme === 'dark' ? '#2d2d2d' : '#f5f5f5';
+    document.querySelector('.theme-box').style.borderColor = theme === 'dark' ? '#444' : '#ddd';
+    document.querySelector('.theme-toggle').style.background = theme === 'dark' ? '#333' : '#f5f5f5';
+    document.querySelector('.theme-box').style.backgroundColor = theme === 'dark' ? '#2d2d2d' : '#f5f5f5';
+    document.querySelector('.theme-box input, .box input').style.background = theme === 'dark' ? '#333' : '#fafafa';
+    document.querySelector('.box input').style.borderColor = theme === 'dark' ? '#555' : '#ddd';
+    document.querySelector('.box select').style.background = theme === 'dark' ? '#333' : '#fafafa';
+    document.querySelector('.box input').style.color = theme === 'dark' ? '#eee' : '#333';
+    document.querySelector('.box select').style.color = theme === 'dark' ? '#eee' : '#333';
+    document.querySelector('.theme-toggle').style.background = theme === 'dark' ? '#333' : '#f5f5f5';
+    document.querySelector('.theme-toggle input').style.background = theme === 'dark' ? '#555' : '#e0e0e0';
+    document.querySelector('.theme-toggle label').style.color = theme === 'dark' ? '#ccc' : '#555';
+  }
+
+  function setPill(text,state){
+    pill.textContent=text; pill.className='pill'+(state?' '+state:'');
+  }
+
+  function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+
+  function renderLaptop(){
+    lapTextEl.innerHTML='';
+    laptopLines.forEach(function(line){
+      var p=document.createElement('p');
+      p.innerHTML='<span class="sentence">'+esc(line)+'</span>';
+      lapTextEl.appendChild(p);
+    });
+    lapTextEl.scrollTop=lapTextEl.scrollHeight;
+  }
+
+  function laptopAddSentence(txt){
+    if(!txt||!txt.trim())return;
+    laptopLines.push(txt.trim());
+    renderLaptop();
+    if(autoCopy){
+      navigator.clipboard.writeText(laptopLines.join(' ')).then(function(){}).catch(function(){});
+    }
+  }
+
+  function phoneAddSentence(txt){
+    if(!txt||!txt.trim())return;
+    phoneLines.push(txt.trim());
+    var p=document.createElement('p');
+    p.innerHTML='<span>'+esc(txt)+'</span>';
+    phTextEl.appendChild(p);
+    phTextEl.scrollTop=phTextEl.scrollHeight;
+    if(client&&client.connected){
+      client.publish(topic,JSON.stringify({t:'txt',x:txt.trim()}));
+    }
+  }
+
+  function applyTheme(theme){
+    currentTheme = theme;
+    document.body.style.background = theme === 'dark' ? 'linear-gradient(135deg,#1a1a2e 0%,#16213e 100%)' : 'linear-gradient(135deg,#667eea 0%,#764ba2 100%)';
+    document.querySelector('.theme-box').style.background = theme === 'dark' ? '#2d2d2d' : '#f5f5f5';
+    document.querySelector('.theme-box').style.borderColor = theme === 'dark' ? '#444' : '#ddd';
+    document.querySelector('.theme-toggle').style.background = theme === 'dark' ? '#333' : '#f5f5f5';
+    document.querySelector('.theme-box').style.backgroundColor = theme === 'dark' ? '#2d2d2d' : '#f5f5f5';
+    document.querySelector('.theme-box input, .box input').style.background = theme === 'dark' ? '#333' : '#fafafa';
+    document.querySelector('.box input').style.borderColor = theme === 'dark' ? '#555' : '#ddd';
+    document.querySelector('.box select').style.background = theme === 'dark' ? '#333' : '#fafafa';
+    document.querySelector('.box input').style.color = theme === 'dark' ? '#eee' : '#333';
+    document.querySelector('.box select').style.color = theme === 'dark' ? '#eee' : '#333';
+    document.querySelector('.theme-toggle').style.background = theme === 'dark' ? '#333' : '#f5f5f5';
+    document.querySelector('.theme-toggle input').style.background = theme === 'dark' ? '#555' : '#e0e0e0';
+    document.querySelector('.theme-toggle label').style.color = theme === 'dark' ? '#ccc' : '#555';
+  }
+
+  function setPill(text,state){
+    pill.textContent=text; pill.className='pill'+(state?' '+state:'');
+  }
+
+  function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+
+  /* ---------- Laptop: build editable lines ---------- */
+  function renderLaptop(){
+    lapTextEl.innerHTML='';
+    laptopLines.forEach(function(line){
+      var p=document.createElement('p');
+      p.innerHTML='<span class="sentence">'+esc(line)+'</span>';
+      lapTextEl.appendChild(p);
+    });
+    lapTextEl.scrollTop=lapTextEl.scrollHeight;
+  }
+
+  function laptopAddSentence(txt){
+    if(!txt||!txt.trim())return;
+    laptopLines.push(txt.trim());
+    renderLaptop();
+    if(autoCopy){
+      navigator.clipboard.writeText(laptopLines.join(' ')).then(function(){}).catch(function(){});
+    }
+  }
+
+  /* ---------- Phone: transcript ---------- */
+  function phoneAddSentence(txt){
+    if(!txt||!txt.trim())return;
+    phoneLines.push(txt.trim());
+    var p=document.createElement('p');
+    p.innerHTML='<span>'+esc(txt)+'</span>';
+    phTextEl.appendChild(p);
+    phTextEl.scrollTop=phTextEl.scrollHeight;
+    if(client&&client.connected){
+      client.publish(topic,JSON.stringify({t:'txt',x:txt.trim()}));
+    }
+  }
+
+  /* ---------- MQTT ---------- */
+  function connectRelay(){
+    if(!isSecure) { setPill('Needs https:// — see note below', 'bad'); return; }
+    if (client) { try { client.end(true); } catch(e) { } client = null; }
+
+    const code = roomEl.value.trim();
+    if (code.length !== 4) { setPill('Enter 4-digit room code','bad'); return; }
+    topic = 'speech2laptop-bidirectional/' + code;
+
+    setPill('Connecting to relay…');
+    client = mqtt.connect(BROKER, {
+      clientId: 's2l_' + Math.random().toString(16).slice(2),
+      clean: true,
+      connectTimeout: 9000,
+      reconnectPeriod: 2500,
+      keepalive: 30
+    });
+
+    client.on('connect', function() {
+      if (role === 'laptop') {
+        client.subscribe(topic, {qos: 0}, function(err) {
+          if (err) { setPill('Subscribe failed', 'bad'); return; }
+          setPill('Listening on room ' + code + ' — open same page on phone', 'ok');
+          client.publish(topic, JSON.stringify({t: 'lap_here'}), {qos: 0, retain: true});
+        });
+      } else {
+        setPill('Connected — tap mic to speak', 'ok');
+        client.publish(topic, JSON.stringify({t: 'ph_here'}));
+      }
+    });
+
+    client.on('reconnect', function() {
+      setPill('Reconnecting…');
+    });
+
+    client.on('error', function(e) {
+      console.error(e);
+      setPill('Relay error — retrying…', 'bad');
+    });
+
+    client.on('message', function(t, payload) {
+      let msg = null;
+      try { msg = JSON.parse(payload.toString()); } catch(e) { return; }
+      if (!msg) return;
+
+      if (role === 'laptop') {
+        if (msg.t === 'txt' && msg.x) {
+          laptopAddSentence(msg.x);
+          if (!phoneSeen) { phoneSeen = true; setPill('🟢 Phone connected — speaking', 'ok'); }
+          if (autoCopy) {
+            navigator.clipboard.writeText(laptopLines.join(' ')).then(function() {
+              copyBtn.textContent = '✅ Copied!';
+              setTimeout(function() { copyBtn.textContent = '📋 Copy Everything to Clipboard'; }, 1500);
+            }).catch(function() {
+              copyBtn.textContent = '❌ Clipboard blocked';
+            });
+          }
+        } else if (msg.t === 'ph_ping') {
+          client.publish(topic, JSON.stringify({t: 'lap_pong'}));
+        }
+      } else {
+        if (msg.t === 'lap_pong' || msg.t === 'lap_here') {
+          if (!laptopSeen) {
+            laptopSeen = true;
+            if (!recording) setPill('🟢 Laptop found — tap mic', 'ok');
+          }
+        }
+      }
+    });
+  }
+
+  /* ---------- Laptop buttons ---------- */
+  copyBtn.onclick = function() {
+    var txt = laptopLines.join(' ');
+    if (!txt) { alert('No text yet'); return; }
+    navigator.clipboard.writeText(txt).then(function() {
+      copyBtn.textContent = '✅ Copied!';
+      setTimeout(function() { copyBtn.textContent = '📋 Copy Everything to Clipboard'; }, 1500);
+    }).catch(function() { alert('Clipboard blocked'); });
+  };
+
+  clearBtn.onclick = function() {
+    if (confirm('Clear all text?')) {
+      laptopLines = [];
+      renderLaptop();
+    }
+  };
+
+  /* ---------- Phone mic ---------- */
+  micBtn.onclick = function() { recording ? stopRec(true) : startRec(); };
+  function startRec() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { micHint.textContent = '❌ No speech engine — use Chrome.'; return; }
+    if (!isSecure) { micHint.textContent = '❌ Needs https:// page.'; return; }
+
+    navigator.mediaDevices.getUserMedia({ audio: true })
+      .then(stream => { stream.getTracks().forEach(t => t.stop()); runRec(SR); })
+      .catch(err => { console.error(err); micHint.textContent = '❌ Mic denied — Chrome → 🔒 → Permissions → Microphone → Allow'; });
+  }
+
+  function runRec(SR) {
+    recog = new SR();
+    recog.lang = langEl.value || 'en-US';
+    recog.continuous = true;
+    recog.interimResults = true;
+
+    recog.onstart = function() {
+      recording = true;
+      micBtn.classList.add('rec');
+      micHint.textContent = '🔴 Listening — speak clearly';
+      if (laptopSeen) setPill('🟢 Sending speech to laptop', 'ok');
+    };
+
+    recog.onresult = function(ev) {
+      let final = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const res = ev.results[i];
+        const txt = res[0].transcript.trim();
+        if (!txt) continue;
+        if (res.isFinal) {
+          final += ' ' + txt;
+          var sentences = txt.split(/[.!?]+/).filter(function(s){ return s.trim().length > 0; });
+          sentences.forEach(function(sentence){
+            var clean = sentence.trim();
+            if (clean) phoneAddSentence(sentence);
+          });
+        }
+      }
+      if (final.trim()) {
+        micHint.textContent = '✓ Sentence sent — tap mic to stop';
+        if (laptopSeen) setPill('🟢 Sending text to laptop', 'ok');
+      }
+    };
+
+    recog.onerror = function(e) {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        micHint.textContent = '❌ Mic permission denied — allow in Chrome settings';
+        stopRec(false);
+      } else if (e.error === 'no-speech') {
+        micHint.textContent = '🔴 Listening — say something…';
+      }
+    };
+
+    recog.onend = function() {
+      if (recording) {
+        try { recog.start(); } catch(e) { }
+      }
+    };
+
+    try { recog.start(); } catch(e) { micHint.textContent = 'Error: ' + e.message; }
+  }
+
+  function stopRec(notify) {
+    recording = false;
+    micBtn.classList.remove('rec');
+    try { recog && recog.stop(); } catch(e) {}
+    micHint.textContent = notify ? 'Stopped — tap mic again' : 'Tap mic to speak';
+    if (laptopSeen) setPill('🟢 Connected to laptop', 'ok');
+  }
+
+  /* ---------- Link Box ---------- */
+  sendLinkBtn.onclick = function() {
+    const text = linkBox.value.trim();
+    if (!text) {
+      alert('Please enter text to send');
+      return;
+    }
+
+    if (role === 'laptop') {
+      // Send from laptop to phone
+      if (client && client.connected) {
+        client.publish(topic, JSON.stringify({t: 'lap_text', x: text}));
+        alert('Text sent to phone!');
+      } else {
+        alert('Not connected to phone yet');
+      }
+    } else {
+      // Send from phone to laptop
+      if (client && client.connected) {
+        client.publish(topic, JSON.stringify({t: 'ph_text', x: text}));
+        alert('Text sent to laptop!');
+      } else {
+        alert('Not connected to laptop yet');
+      }
+    }
+  };
+
+  /* ---------- Auto pick role ---------- */
+  const mobile = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
+  pickRole(mobile ? 'phone' : 'laptop');
+  if (mobile && client) setTimeout(function() { if (client.connected) client.publish(topic, JSON.stringify({t: 'ph_ping'})); }, 1500);
+
+  /* ---------- Theme handling ---------- */
+  themeToggle.addEventListener('change', function() {
+    currentTheme = this.checked ? 'dark' : 'light';
+    applyTheme(currentTheme);
+    localStorage.setItem('theme', currentTheme);
+  });
+
+  themeSelect.addEventListener('change', function() {
+    currentTheme = this.value;
+    applyTheme(currentTheme);
+    localStorage.setItem('theme', currentTheme);
+  });
+
+  // Load saved theme
+  const savedTheme = localStorage.getItem('theme');
+  if (savedTheme) {
+    currentTheme = savedTheme;
+    themeToggle.checked = currentTheme === 'dark';
+    themeSelect.value = currentTheme;
+    applyTheme(currentTheme);
+  }
+
+  /* ---------- Auto-detect device ---------- */
+  const mobile = /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
+  pickRole(mobile ? 'phone' : 'laptop');
+  if (mobile && client) setTimeout(function() { if (client.connected) client.publish(topic, JSON.stringify({t: 'ph_ping'})); }, 1500);
+
+  /* ---------- Check secure context ---------- */
+  if (!isSecure) {
+    document.getElementById('secureWarn').style.display = 'block';
+  }
+
+})();
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("service-worker.js").catch(console.error);
+  });
+}
+</script>
+</body>
+</html>
